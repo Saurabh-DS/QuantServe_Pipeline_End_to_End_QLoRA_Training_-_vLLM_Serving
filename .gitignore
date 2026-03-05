@@ -1,0 +1,49 @@
+# ============================================================
+# QuantServe - .gitignore
+# ============================================================
+
+# -- Large model artifacts -----------------------------------
+models/fine_tuned_lora/
+
+# -- Training runs: exclude all checkpoint directories
+# trainer_state.json is read by the dashboard loss chart
+# but it exists inside checkpoint dirs which are too large
+runs/checkpoint-*/
+
+# -- Runtime caches ------------------------------------------
+unsloth_compiled_cache/
+_unsloth_sentencepiece_temp/
+
+# -- Evaluation artefacts ------------------------------------
+.deepeval/
+
+# -- Internal docs (gitignored, local only) ------------------
+docs/
+
+# -- Python --------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+
+# -- OS / Editor ---------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# -- Training trigger flag -----------------------------------
+.start_training
+
+# -- Local dev -----------------------------------------------
+*.log

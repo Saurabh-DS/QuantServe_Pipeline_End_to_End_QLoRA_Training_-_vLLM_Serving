@@ -1,0 +1,78 @@
+﻿services:
+  train:
+    image: unsloth/unsloth:latest
+    container_name: quantserve-train
+    entrypoint: [ "/bin/bash", "-c" ]
+    command: >
+      "pip install -q pyyaml datasets && python core/training_script.py"
+    working_dir: /app
+    volumes:
+      - .:/app
+      - vllm-cache:/root/.cache/huggingface # shared cache - download once
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [ gpu ]
+    shm_size: "2g"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+    profiles:
+      - train
+
+  serve:
+    image: vllm/vllm-openai:latest
+    container_name: quantserve-serve
+    entrypoint: [ "/bin/bash", "-c" ]
+    command: >
+      "if [ ! -f /app/models/fine_tuned_lora/adapter_config.json ]; then echo 'No LoRA'; vllm serve unsloth/Meta-Llama-3.1-8B-bnb-4bit --host 0.0.0.0 --port 8000 --gpu-memory-utilization 0.86 --max-model-len 512 --max-num-seqs 1 --max-num-batched-tokens 512 --swap-space 0 --kv-cache-dtype fp8 --enforce-eager --chat-template template_chatml.jinja; else echo 'LoRA found'; vllm serve unsloth/Meta-Llama-3.1-8B-bnb-4bit --enable-lora --lora-modules fine_tuned=/app/models/fine_tuned_lora --max-lora-rank 16 --host 0.0.0.0 --port 8000 --gpu-memory-utilization 0.86 --max-model-len 512 --max-num-seqs 1 --max-num-batched-tokens 512 --swap-space 0 --kv-cache-dtype fp8 --enforce-eager --chat-template template_chatml.jinja; fi"
+    working_dir: /app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - vllm-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [ gpu ]
+    shm_size: "2g"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+      - VLLM_NCCL_SOK_DISABLE=1
+      - VLLM_USE_V1=0
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard.Dockerfile
+    container_name: quantserve-dashboard
+    command: [ "streamlit", "run", "ui/comparison_dashboard.py", "--server.port", "8501", "--server.address", "0.0.0.0", "--server.headless", "true" ]
+    working_dir: /app
+    ports:
+      - "8501:8501"
+    volumes:
+      - .:/app
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [ gpu ]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - VLLM_BASE_URL=http://serve:8000/v1
+    depends_on:
+      - serve
+
+volumes:
+  vllm-cache:
+    driver: local

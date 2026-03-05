@@ -1,0 +1,28 @@
+﻿# ============================================================
+# QuantServe | Python Dependencies
+# ============================================================
+# NOTE: Each container installs only what it needs.
+# This file is the canonical source of truth.
+#
+# train container (unsloth/unsloth:latest base):
+#   pip install pyyaml datasets
+#
+# dashboard container (python:3.11-slim base):
+#   pip install -r requirements.txt  (dashboard section only)
+#
+# serve container (vllm/vllm-openai:latest):
+#   vLLM is pre-installed - no pip installs required.
+# ============================================================
+
+# -- Dashboard (installed in dashboard.Dockerfile) -----------
+streamlit>=1.32.0
+openai>=1.12.0        # vLLM OpenAI-compatible client
+pynvml>=11.5.0        # GPU telemetry sidebar
+pandas>=2.0.0         # training loss chart
+
+# -- Evaluation (optional, not part of the dashboard image) --
+# deepeval>=0.21.0    # Model-as-a-Judge; run locally if needed
+
+# -- Training helpers (installed in train container at runtime)
+# pyyaml>=6.0
+# datasets>=2.18.0

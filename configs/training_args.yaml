@@ -1,0 +1,54 @@
+# ============================================================
+# QuantServe-8G | Training Configuration
+# ============================================================
+# This YAML file centralises every hyper-parameter and path
+# so that the training script has zero hard-coded values.
+# ============================================================
+
+model:
+  name: "unsloth/Meta-Llama-3.1-8B-bnb-4bit"
+  max_seq_length: 512            # quant examples avg ~150 tokens; 512 saves ~1.5GB VRAM
+  load_in_4bit: true            # 4-bit quantisation via bitsandbytes
+  dtype: null                   # auto-detect (float16 on most Ampere GPUs)
+
+peft:
+  r: 16                         # LoRA rank
+  lora_alpha: 16                # scaling factor
+  lora_dropout: 0               # 0 = optimized kernel path in Unsloth
+  target_modules:               # all linear layers for maximum coverage
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  bias: "none"
+  use_gradient_checkpointing: "unsloth"   # 30 % VRAM reduction
+  random_state: 3407
+
+data:
+  dataset_path: "./data/train.jsonl"      # local JSONL file
+  chat_template: "chatml"                 # ChatML format
+  dataset_num_proc: 2                     # parallel tokenisation workers
+
+training:
+  output_dir: "./runs"
+  per_device_train_batch_size: 1          # fits within 8 GB VRAM
+  gradient_accumulation_steps: 4          # effective batch size = 4
+  num_train_epochs: 5                     # 5 epochs over 30 SQL examples
+  warmup_steps: 10
+  learning_rate: 2.0e-4
+  fp16: false
+  bf16: false                             # set true for Ampere+ GPUs
+  logging_steps: 1
+  optim: "adamw_8bit"                     # 8-bit AdamW via bitsandbytes
+  weight_decay: 0.01
+  lr_scheduler_type: "linear"
+  seed: 3407
+  save_strategy: "epoch"
+  report_to: "none"                       # disable W&B / MLflow
+
+export:
+  adapter_path: "./models/fine_tuned_lora"
+  save_method: "lora"                     # save un-merged adapters only
